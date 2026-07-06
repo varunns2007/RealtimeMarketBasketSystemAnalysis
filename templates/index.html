@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>MarketMind — Real-Time Basket Analysis</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+/* ── Reset & Variables ─────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0b0e1a;
+  --surface:#111527;
+  --card:#161b2e;
+  --border:#1e2540;
+  --accent:#f97316;
+  --accent2:#3b82f6;
+  --accent3:#10b981;
+  --text:#e2e8f0;
+  --muted:#64748b;
+  --danger:#ef4444;
+  --radius:14px;
+  --shadow:0 8px 32px rgba(0,0,0,.45);
+}
+html{scroll-behavior:smooth}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+/* ── Topbar ─────────────────────────────────────────────── */
+header{
+  position:sticky;top:0;z-index:100;
+  background:rgba(11,14,26,.85);
+  backdrop-filter:blur(18px);
+  border-bottom:1px solid var(--border);
+  padding:0 2rem;
+  display:flex;align-items:center;justify-content:space-between;
+  height:64px;
+}
+.logo{font-family:'Syne',sans-serif;font-weight:800;font-size:1.35rem;letter-spacing:-.02em;color:var(--text)}
+.logo span{color:var(--accent)}
+.badge{background:var(--accent);color:#fff;font-size:.65rem;font-weight:700;padding:2px 7px;border-radius:20px;letter-spacing:.05em;text-transform:uppercase;margin-left:8px;vertical-align:middle}
+
+/* ── Hero ───────────────────────────────────────────────── */
+.hero{
+  padding:4rem 2rem 3rem;
+  text-align:center;
+  background:radial-gradient(ellipse 80% 60% at 50% -10%,rgba(249,115,22,.12),transparent);
+}
+.hero h1{font-family:'Syne',sans-serif;font-weight:800;font-size:clamp(2rem,5vw,3.2rem);letter-spacing:-.03em;line-height:1.1}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.hero p{color:var(--muted);margin:.9rem auto 0;max-width:520px;font-size:1.05rem;line-height:1.6}
+
+/* ── Layout ─────────────────────────────────────────────── */
+.wrapper{max-width:1300px;margin:0 auto;padding:0 1.5rem 4rem}
+
+/* ── Control Panel ──────────────────────────────────────── */
+.panel{
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:1.8rem 2rem;
+  margin:2rem 0;
+  box-shadow:var(--shadow);
+}
+.panel-title{font-family:'Syne',sans-serif;font-weight:700;font-size:1rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:1.4rem}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1.4rem}
+.control-group label{display:block;font-size:.82rem;color:var(--muted);font-weight:500;margin-bottom:.45rem;letter-spacing:.03em;text-transform:uppercase}
+.control-group input[type=range]{
+  width:100%;-webkit-appearance:none;height:5px;
+  background:linear-gradient(to right,var(--accent) 0%,var(--accent) var(--val,20%),var(--border) var(--val,20%));
+  border-radius:9px;outline:none;cursor:pointer;
+}
+.control-group input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:17px;height:17px;border-radius:50%;
+  background:var(--accent);border:3px solid var(--bg);box-shadow:0 0 0 2px var(--accent);
+  transition:transform .15s;
+}
+.control-group input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.25)}
+.val-display{font-family:'Syne',sans-serif;font-weight:700;font-size:1.1rem;color:var(--accent);margin-top:.3rem}
+.btn-run{
+  margin-top:1.6rem;width:100%;
+  background:var(--accent);color:#fff;border:none;
+  font-family:'Syne',sans-serif;font-weight:700;font-size:1rem;
+  padding:.85rem 2rem;border-radius:var(--radius);cursor:pointer;
+  letter-spacing:.02em;transition:all .2s;
+  display:flex;align-items:center;justify-content:center;gap:.5rem;
+}
+.btn-run:hover{filter:brightness(1.12);transform:translateY(-1px)}
+.btn-run:active{transform:translateY(0)}
+.btn-run.loading{opacity:.7;pointer-events:none}
+.spinner{width:18px;height:18px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:none}
+.btn-run.loading .spinner{display:block}
+
+/* ── Stats Row ───────────────────────────────────────────── */
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem;margin:1.5rem 0}
+.stat-card{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:var(--radius);padding:1.2rem 1.4rem;
+  box-shadow:var(--shadow);
+}
+.stat-card .s-label{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.stat-card .s-value{font-family:'Syne',sans-serif;font-weight:800;font-size:2rem;color:var(--text);margin-top:.25rem;line-height:1}
+.stat-card .s-value.accent{color:var(--accent)}
+.stat-card .s-value.green{color:var(--accent3)}
+.stat-card .s-value.blue{color:var(--accent2)}
+
+/* ── Charts Grid ─────────────────────────────────────────── */
+.charts-title{font-family:'Syne',sans-serif;font-weight:800;font-size:1.3rem;margin:2.5rem 0 1rem}
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem}
+.chart-card{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:var(--radius);padding:1.3rem;
+  box-shadow:var(--shadow);overflow:hidden;
+}
+.chart-card.full{grid-column:1/-1}
+.chart-card img{width:100%;border-radius:8px;display:block}
+.chart-card h3{font-family:'Syne',sans-serif;font-weight:700;font-size:.9rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.9rem}
+
+/* ── Rules Table ─────────────────────────────────────────── */
+.rules-section{margin:2.5rem 0}
+.rules-section h2{font-family:'Syne',sans-serif;font-weight:800;font-size:1.3rem;margin-bottom:1rem}
+.table-wrap{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+thead{background:var(--surface)}
+thead th{padding:.85rem 1.1rem;text-align:left;font-weight:600;color:var(--muted);font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+tbody tr{border-top:1px solid var(--border);transition:background .15s}
+tbody tr:hover{background:rgba(249,115,22,.05)}
+tbody td{padding:.8rem 1.1rem;vertical-align:middle}
+.arrow{color:var(--accent);font-weight:700;margin:0 .3rem}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:.75rem;font-weight:600}
+.pill-blue{background:rgba(59,130,246,.15);color:var(--accent2)}
+.pill-green{background:rgba(16,185,129,.15);color:var(--accent3)}
+.pill-orange{background:rgba(249,115,22,.15);color:var(--accent)}
+
+/* ── Predict / Cart ─────────────────────────────────────── */
+.predict-panel{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:var(--radius);padding:1.8rem 2rem;
+  margin:2.5rem 0;box-shadow:var(--shadow);
+}
+.predict-panel h2{font-family:'Syne',sans-serif;font-weight:800;font-size:1.3rem;margin-bottom:.4rem}
+.predict-panel p{color:var(--muted);font-size:.9rem;margin-bottom:1.2rem}
+.cart-input-row{display:flex;gap:.7rem;flex-wrap:wrap}
+.cart-input{
+  flex:1;min-width:220px;
+  background:var(--surface);border:1px solid var(--border);
+  color:var(--text);padding:.7rem 1rem;border-radius:9px;
+  font-family:'DM Sans',sans-serif;font-size:.95rem;outline:none;
+  transition:border-color .2s;
+}
+.cart-input:focus{border-color:var(--accent)}
+.btn-predict{
+  background:var(--accent2);color:#fff;border:none;
+  font-family:'Syne',sans-serif;font-weight:700;font-size:.9rem;
+  padding:.7rem 1.5rem;border-radius:9px;cursor:pointer;
+  transition:all .2s;white-space:nowrap;
+}
+.btn-predict:hover{filter:brightness(1.15)}
+.cart-tags{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.9rem}
+.tag{
+  background:rgba(59,130,246,.15);color:var(--accent2);
+  border:1px solid rgba(59,130,246,.3);
+  padding:4px 12px;border-radius:20px;font-size:.82rem;font-weight:500;
+  cursor:pointer;display:flex;align-items:center;gap:.35rem;
+  transition:all .15s;
+}
+.tag:hover{background:rgba(239,68,68,.15);color:var(--danger);border-color:rgba(239,68,68,.3)}
+.recs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:1rem;margin-top:1.4rem}
+.rec-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:12px;padding:1rem;text-align:center;
+  transition:all .2s;position:relative;overflow:hidden;
+}
+.rec-card::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(249,115,22,.06),transparent);opacity:0;transition:opacity .2s}
+.rec-card:hover{border-color:var(--accent);transform:translateY(-3px);box-shadow:0 12px 28px rgba(249,115,22,.18)}
+.rec-card:hover::before{opacity:1}
+.rec-icon{font-size:1.8rem;margin-bottom:.5rem}
+.rec-name{font-weight:600;font-size:.9rem;text-transform:capitalize;margin-bottom:.4rem}
+.rec-conf{font-size:.78rem;color:var(--accent3);font-weight:600}
+.rec-lift{font-size:.75rem;color:var(--muted)}
+
+/* ── Empty / Loading states ─────────────────────────────── */
+.empty{text-align:center;padding:4rem 2rem;color:var(--muted)}
+.empty .icon{font-size:3rem;margin-bottom:1rem;opacity:.4}
+
+/* ── Scrollbar ───────────────────────────────────────────── */
+::-webkit-scrollbar{width:7px;height:7px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:9px}
+
+/* ── Responsive ─────────────────────────────────────────── */
+@media(max-width:700px){
+  .charts-grid{grid-template-columns:1fr}
+  .chart-card.full{grid-column:1}
+}
+
+/* ── Animations ─────────────────────────────────────────── */
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.fadeUp{animation:fadeUp .45s ease both}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">Market<span>Mind</span> <span class="badge">Live</span></div>
+  <div style="font-size:.82rem;color:var(--muted)">Electronics Dataset · Apriori Algorithm</div>
+</header>
+
+<!-- Hero -->
+<div class="hero">
+  <h1>Real-Time <em>Market Basket</em><br/>Analysis System</h1>
+  <p>Discover hidden purchase patterns using the Apriori algorithm. Tune parameters and get instant insights.</p>
+</div>
+
+<div class="wrapper">
+
+  <!-- Control Panel -->
+  <div class="panel">
+    <div class="panel-title">⚙ Analysis Parameters</div>
+    <div class="controls">
+      <div class="control-group">
+        <label>Min Support</label>
+        <input type="range" id="sup" min="0.05" max="0.9" step="0.01" value="0.2"/>
+        <div class="val-display" id="supVal">0.20</div>
+      </div>
+      <div class="control-group">
+        <label>Min Confidence</label>
+        <input type="range" id="conf" min="0.1" max="1.0" step="0.01" value="0.5"/>
+        <div class="val-display" id="confVal">0.50</div>
+      </div>
+      <div class="control-group">
+        <label>Min Lift</label>
+        <input type="range" id="lift" min="1.0" max="5.0" step="0.1" value="1.0"/>
+        <div class="val-display" id="liftVal">1.00</div>
+      </div>
+    </div>
+    <button class="btn-run" id="runBtn" onclick="runAnalysis()">
+      <div class="spinner" id="spinner"></div>
+      <span id="runText">🚀 Run Analysis</span>
+    </button>
+  </div>
+
+  <!-- Stats -->
+  <div id="statsRow" class="stats-row" style="display:none!important"></div>
+
+  <!-- Charts -->
+  <div id="chartsSection" style="display:none">
+    <div class="charts-title">📊 Visualizations</div>
+    <div class="charts-grid">
+      <div class="chart-card">
+        <h3>📦 Item Frequency</h3>
+        <img id="chartFreq" alt=""/>
+      </div>
+      <div class="chart-card">
+        <h3>🎯 Accuracy Gauge</h3>
+        <img id="chartGauge" alt="" style="max-width:380px;margin:0 auto"/>
+      </div>
+      <div class="chart-card">
+        <h3>🔵 Support vs Confidence</h3>
+        <img id="chartScatter" alt=""/>
+      </div>
+      <div class="chart-card">
+        <h3>📈 Top Rules by Lift</h3>
+        <img id="chartLift" alt=""/>
+      </div>
+      <div class="chart-card full">
+        <h3>🔥 Lift Heatmap</h3>
+        <img id="chartHeat" alt=""/>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cart Recommender -->
+  <div class="predict-panel">
+    <h2>🛒 Smart Cart Recommender</h2>
+    <p>Add items to your cart and get AI-powered product recommendations based on association rules.</p>
+    <div class="cart-input-row">
+      <input class="cart-input" id="cartInput" placeholder="Type item name (e.g. mobile, laptop…)" 
+             onkeydown="if(event.key==='Enter')addToCart()"/>
+      <button class="btn-predict" onclick="addToCart()">+ Add to Cart</button>
+      <button class="btn-predict" style="background:var(--accent3)" onclick="getRecommendations()">⚡ Recommend</button>
+    </div>
+    <div class="cart-tags" id="cartTags"></div>
+    <div id="recsArea"></div>
+  </div>
+
+  <!-- Rules Table -->
+  <div class="rules-section" id="rulesSection" style="display:none">
+    <h2>📋 Association Rules</h2>
+    <div class="table-wrap">
+      <table id="rulesTable">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Antecedent</th>
+            <th></th>
+            <th>Consequent</th>
+            <th>Support</th>
+            <th>Confidence</th>
+            <th>Lift</th>
+          </tr>
+        </thead>
+        <tbody id="rulesBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div><!-- /wrapper -->
+
+<script>
+// ── Range slider live update ─────────────────────────────────────────────────
+function initSlider(id, dispId, decimals=2){
+  const sl=document.getElementById(id);
+  const dp=document.getElementById(dispId);
+  function update(){
+    const pct=((sl.value-sl.min)/(sl.max-sl.min)*100)+'%';
+    sl.style.setProperty('--val',pct);
+    dp.textContent=parseFloat(sl.value).toFixed(decimals);
+  }
+  sl.addEventListener('input',update);
+  update();
+}
+initSlider('sup','supVal'); initSlider('conf','confVal'); initSlider('lift','liftVal',2);
+
+// ── Cart state ───────────────────────────────────────────────────────────────
+let cart=[];
+
+function addToCart(){
+  const input=document.getElementById('cartInput');
+  const val=input.value.trim().toLowerCase();
+  if(val && !cart.includes(val)){
+    cart.push(val);
+    renderCart();
+  }
+  input.value='';
+  input.focus();
+}
+
+function removeFromCart(item){
+  cart=cart.filter(i=>i!==item);
+  renderCart();
+}
+
+function renderCart(){
+  const c=document.getElementById('cartTags');
+  c.innerHTML=cart.map(item=>`
+    <span class="tag" onclick="removeFromCart('${item}')">
+      ${item} <span style="opacity:.6">✕</span>
+    </span>`).join('');
+}
+
+// ── Get recommendations ──────────────────────────────────────────────────────
+async function getRecommendations(){
+  if(!cart.length){alert('Please add items to your cart first!');return;}
+  const area=document.getElementById('recsArea');
+  area.innerHTML='<div style="color:var(--muted);padding:1rem 0">⏳ Finding recommendations…</div>';
+
+  const res=await fetch('/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cart})});
+  const data=await res.json();
+
+  if(!data.recommendations.length){
+    area.innerHTML='<div style="color:var(--muted);padding:1rem 0">No recommendations found. Try adding more items or run analysis with lower thresholds.</div>';
+    return;
+  }
+
+  const icons={'mobile':'📱','laptop':'💻','tablet':'📟','earphones':'🎧','charger':'🔌',
+    'mouse':'🖱️','keyboard':'⌨️','screen protector':'🛡️','phone case':'📱',
+    'power bank':'🔋','laptop bag':'🎒','cooling pad':'❄️','external hard drive':'💾',
+    'stylus':'✏️'};
+
+  area.innerHTML=`<div style="font-size:.85rem;color:var(--muted);margin-top:1.2rem;margin-bottom:.5rem">
+    Frequently bought together with your cart:</div>
+    <div class="recs-grid fadeUp">
+    ${data.recommendations.map(r=>`
+      <div class="rec-card">
+        <div class="rec-icon">${icons[r.item]||'🛒'}</div>
+        <div class="rec-name">${r.item}</div>
+        <div class="rec-conf">✓ ${r.confidence}% confidence</div>
+        <div class="rec-lift">Lift: ${r.lift}×</div>
+      </div>`).join('')}
+    </div>`;
+}
+
+// ── Main analysis ────────────────────────────────────────────────────────────
+async function runAnalysis(){
+  const btn=document.getElementById('runBtn');
+  const spinner=document.getElementById('spinner');
+  const runText=document.getElementById('runText');
+
+  btn.classList.add('loading');
+  spinner.style.display='block';
+  runText.textContent='Analysing…';
+
+  const payload={
+    min_support:parseFloat(document.getElementById('sup').value),
+    min_confidence:parseFloat(document.getElementById('conf').value),
+    min_lift:parseFloat(document.getElementById('lift').value),
+  };
+
+  try{
+    const res=await fetch('/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const data=await res.json();
+
+    if(data.error){
+      alert('⚠ '+data.error);
+      return;
+    }
+
+    renderStats(data.stats);
+    renderCharts(data.charts);
+    renderRules(data.rules);
+
+  }catch(e){
+    alert('Error connecting to server: '+e.message);
+  }finally{
+    btn.classList.remove('loading');
+    spinner.style.display='none';
+    runText.textContent='🚀 Run Analysis';
+  }
+}
+
+function renderStats(s){
+  const row=document.getElementById('statsRow');
+  row.style.setProperty('display','grid','important');
+  row.innerHTML=`
+    <div class="stat-card fadeUp"><div class="s-label">Transactions</div><div class="s-value blue">${s.total_transactions}</div></div>
+    <div class="stat-card fadeUp"><div class="s-label">Unique Items</div><div class="s-value">${s.unique_items}</div></div>
+    <div class="stat-card fadeUp"><div class="s-label">Frequent Itemsets</div><div class="s-value accent">${s.frequent_itemsets}</div></div>
+    <div class="stat-card fadeUp"><div class="s-label">Rules Found</div><div class="s-value">${s.total_rules}</div></div>
+    <div class="stat-card fadeUp"><div class="s-label">Avg Confidence</div><div class="s-value green">${s.accuracy}%</div></div>
+  `;
+}
+
+function renderCharts(c){
+  document.getElementById('chartsSection').style.display='block';
+  if(c.item_frequency) document.getElementById('chartFreq').src='data:image/png;base64,'+c.item_frequency;
+  if(c.gauge)          document.getElementById('chartGauge').src='data:image/png;base64,'+c.gauge;
+  if(c.support_confidence) document.getElementById('chartScatter').src='data:image/png;base64,'+c.support_confidence;
+  if(c.top_rules_lift) document.getElementById('chartLift').src='data:image/png;base64,'+c.top_rules_lift;
+  if(c.heatmap)        document.getElementById('chartHeat').src='data:image/png;base64,'+c.heatmap;
+}
+
+function liftColor(lift){
+  if(lift>=2)return 'pill pill-green';
+  if(lift>=1.5)return 'pill pill-orange';
+  return 'pill pill-blue';
+}
+
+function renderRules(rules){
+  document.getElementById('rulesSection').style.display='block';
+  const body=document.getElementById('rulesBody');
+  body.innerHTML=rules.map((r,i)=>`
+    <tr class="fadeUp">
+      <td style="color:var(--muted);font-size:.8rem">${i+1}</td>
+      <td><strong style="text-transform:capitalize">${r.antecedents}</strong></td>
+      <td><span class="arrow">→</span></td>
+      <td><strong style="text-transform:capitalize">${r.consequents}</strong></td>
+      <td>${r.support}</td>
+      <td><span class="pill pill-blue">${(r.confidence*100).toFixed(1)}%</span></td>
+      <td><span class="${liftColor(r.lift)}">${r.lift}</span></td>
+    </tr>`).join('');
+}
+
+// Auto-run on load
+window.onload=()=>runAnalysis();
+</script>
+</body>
+</html>
